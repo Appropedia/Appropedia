@@ -160,7 +160,7 @@ class AppropediaWikitext {
 }}
 
 =={{int:license-header}}==
-{{(?<license>.*)}}(\n{{PD\-algorithm}})?\n*(?<categories>[^@]*)/", $wikitext, $matches ) ) {
+{{(?<license>.*)}}(\n{{PD\-algorithm}})?\n*(?<categories>[^@]*)/s", $wikitext, $matches ) ) {
 
 			// Get data
 			$description = $matches['description'];
