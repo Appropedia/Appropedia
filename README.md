@@ -5,7 +5,7 @@ Extension:Appropedia contains all PHP code specific to Appropedia.
 Many features that were developed specifically for Appropedia have been turned into standalone extensions. However, some features are so specific that cannot be turned into extensions, so we clump them all together in this extension:
 
 * [AppropediaCategories](AppropediaCategories.php) - Handles automatic categorization for [Appropedia's admin panel](https://www.appropedia.org/Appropedia:Admin_panel)
-* [AppropediaLua](AppropediaLua.php) - Appropedia's Lua library, which exposes some data to [Appropedia's Lua module](https://www.appropedia.org/Module:Appropedia)
+* [AppropediaLua](AppropediaLua.php) - Appropedia's Lua library for [Appropedia's Lua module](https://www.appropedia.org/Module:Appropedia)
 * [AppropediaMessages](AppropediaMessages.php) - Handles custom interface messages, localized from [Appropedia's project at TranslateWiki](https://translatewiki.net/wiki/Translating:Appropedia)
 * [AppropediaMisc](AppropediaMisc.php) - Handles random features that don't fit elsewhere
 * [AppropediaNavigation](AppropediaNavigation.php) - Customizes Appropedia's sidebar and footer

@@ -28,12 +28,4 @@ function appropedia.pageExists( page )
 	return php.pageExists( page )
 end
 
-function appropedia.pageCategories( page )
-	return php.pageCategories( page )
-end
-
-function appropedia.fileUses( file )
-	return php.fileUses( file )
-end
-
 return appropedia
