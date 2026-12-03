@@ -1,15 +1,15 @@
 {
 	"manifest_version": 2,
 	"name": "Appropedia",
-	"version": "11.1",
-	"url": "https://github.com/Appropedia/extension",
+	"version": "12",
+	"url": "https://github.com/Appropedia/Appropedia",
 	"author": "[https://github.com/Sophivorus Sophivorus]",
 	"descriptionmsg": "appropedia-desc",
 	"license-name": "GPL-3.0-or-later",
 	"type": "other",
 	"load_composer_autoloader": true,
 	"requires": {
-		"MediaWiki": ">= 1.39.0"
+		"MediaWiki": ">= 1.45.0"
 	},
 	"MessagesDirs": {
 		"Appropedia": [
@@ -20,6 +20,7 @@
 		"AppropediaCategories": "AppropediaCategories.php",
 		"AppropediaLua": "AppropediaLua.php",
 		"AppropediaMessages": "AppropediaMessages.php",
+		"AppropediaMetadata": "AppropediaMetadata.php",
 		"AppropediaMisc": "AppropediaMisc.php",
 		"AppropediaNavigation": "AppropediaNavigation.php",
 		"AppropediaOKH": "AppropediaOKH.php",
@@ -31,8 +32,8 @@
 		"AppropediaMagic": "Appropedia.magic.php"
 	},
 	"Hooks": {
-		"BeforePageDisplay": "AppropediaMisc::onBeforePageDisplay",
-		"SkinSubPageSubtitle": "AppropediaMisc::onSkinSubPageSubtitle",
+		"BeforePageDisplay": "AppropediaMetadata::onBeforePageDisplay",
+		"SkinSubPageSubtitle": "AppropediaMetadata::onSkinSubPageSubtitle",
 		"LinkerMakeExternalLink": "AppropediaMisc::onLinkerMakeExternalLink",
 		"ParserFirstCallInit": "AppropediaMisc::onParserFirstCallInit",
 		"SkinTemplateNavigation::Universal": "AppropediaNavigation::onSkinTemplateNavigationUniversal",
