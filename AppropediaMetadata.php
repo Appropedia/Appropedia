@@ -51,16 +51,18 @@ class AppropediaMetadata implements BeforePageDisplayHook, SkinSubPageSubtitleHo
 		$out->addLink( [ 'rel' => 'icon', 'type' => 'image/png', 'sizes' => '16x16', 'href' => '/logos/favicon-16x16.png' ] );
 
 		$title = $skin->getTitle();
+
 		if ( $title->isSubpage() ) {
 			$this->setSubpageTitle( $title, $out );
 		}
 
 		$action = $out->getActionName();
 		if ( $action === 'view' && $title->exists() && $title->isContentPage() ) {
-			$this->setHTMLTags( $title, $out );
 			$this->setOpenGraphTags( $title, $out );
 			$this->setStructuredData( $title, $out );
 		}
+
+		$this->setBasicTags( $title, $out );
 	}
 
 	/**
@@ -105,25 +107,23 @@ class AppropediaMetadata implements BeforePageDisplayHook, SkinSubPageSubtitleHo
 	/**
 	 * Set or refine the title and description meta tags for SEO purposes
 	 */
-	private function setHTMLTags( Title $title, OutputPage $out ): void {
+	private function setBasicTags( Title $title, OutputPage $out ): void {
 
-		// If the 'Page title tag' semantic property is set, just use it
 		$titleTag = $this->getSemanticValue( $title, 'Page title tag' );
-		if ( $titleTag ) {
-			$out->setHTMLTitle( $titleTag );
-			$out->addMeta( 'title', $titleTag );
-		} else {
-			$pageTitle = $out->getPageTitle();
-			$pageTitle = strip_tags( $pageTitle );
-			$pageTitle = html_entity_decode( $pageTitle );
-			$out->addMeta( 'title', $pageTitle );
-	
-			// If the default <title> tag is too long, remove "Appropedia, the sustainability wiki"
-			$htmlTitle = $out->getHTMLTitle();
-			if ( mb_strlen( $htmlTitle ) > 65 ) {
-				$out->setHTMLTitle( $pageTitle );
+		if ( !$titleTag ) {
+			$titleTag = $out->getHTMLTitle();
+			$titleTag = strip_tags( $titleTag );
+			$titleTag = html_entity_decode( $titleTag );
+
+			// If the default title tag is too long, remove "Appropedia, the sustainability wiki"
+			if ( mb_strlen( $titleTag ) > 65 ) {
+				$titleTag = $out->getPageTitle();
+				$titleTag = strip_tags( $titleTag );
+				$titleTag = html_entity_decode( $titleTag );
 			}
 		}
+		$out->setHTMLTitle( $titleTag );
+		$out->addMeta( 'title', $titleTag );
 
 		$description = $this->getSemanticValue( $title, 'Page description' );
 		if ( $description ) {
@@ -133,7 +133,7 @@ class AppropediaMetadata implements BeforePageDisplayHook, SkinSubPageSubtitleHo
 
 	/**
 	 * Set Open Graph tags for SEO purposes
-	 * @see https://ogp.me/
+	 * @see https://ogp.me
 	 */
 	private function setOpenGraphTags( Title $title, OutputPage $out ): void {
 		$out->addMeta( 'og:site_name', 'Appropedia, the sustainability wiki' );
