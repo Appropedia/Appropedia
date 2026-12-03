@@ -327,6 +327,14 @@ class AppropediaMetadata implements BeforePageDisplayHook, SkinSubPageSubtitleHo
 				continue;
 			}
 
+			$fileTitle = $file->getTitle();
+			$fileLicense = $this->getSemanticValue( $fileTitle, 'File license' );
+			$fileLicenseUrl = self::LICENSE_URLS[ $fileLicense ] ?? null;
+			$fileAuthor = $this->getSemanticValue( $fileTitle, 'File author' );
+			if ( !$fileLicenseUrl && !$fileAuthor ) {
+				continue;
+			}
+
 			$image = [
 				'@context' => 'https://schema.org',
 				'@type' => 'ImageObject',
@@ -334,13 +342,10 @@ class AppropediaMetadata implements BeforePageDisplayHook, SkinSubPageSubtitleHo
 				'contentUrl' => $file->getFullUrl()
 			];
 
-			$fileTitle = $file->getTitle();
-			$fileLicense = $this->getSemanticValue( $fileTitle, 'File license' );
-			if ( $fileLicense && isset( self::LICENSE_URLS[ $fileLicense ] ) ) {
-				$image[ 'license' ] = self::LICENSE_URLS[ $fileLicense ];
+			if ( $fileLicenseUrl ) {
+				$image[ 'license' ] = $fileLicenseUrl;
 			}
 
-			$fileAuthor = $this->getSemanticValue( $fileTitle, 'File author' );
 			if ( $fileAuthor ) {
 				$image[ 'creator' ] = [ '@type' => 'Person', 'name' => $fileAuthor ];
 				$image[ 'creditText' ] = 'by ' . $fileAuthor;
