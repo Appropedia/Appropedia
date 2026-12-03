@@ -1,7 +1,6 @@
 <?php
 
 use MediaWiki\Category\Category;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 
 /**
