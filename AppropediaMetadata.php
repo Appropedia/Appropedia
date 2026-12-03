@@ -1,70 +1,97 @@
 <?php
 
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Hook\BeforePageDisplayHook;
+use MediaWiki\Hook\SkinSubPageSubtitleHook;
+use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\Output\OutputPage;
+use MediaWiki\Page\PageProps;
+use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Title\Title;
-use SMW\DataItems\Property;
-use SMW\DataItems\WikiPage;
+use MediaWiki\User\UserFactory;
+use SMW\DataItems\Blob;
+use SMW\DIProperty;
 use SMW\DIWikiPage;
-use SMW\StoreFactory;
+use SMW\Store;
 
 /**
  * This class adds different kinds of metadata to the HTML
  */
-class AppropediaMetadata {
+class AppropediaMetadata implements BeforePageDisplayHook, SkinSubPageSubtitleHook {
+
+	private PageProps $pageProps;
+	private LinkRenderer $linkRenderer;
+	private RepoGroup $repoGroup;
+	private RevisionLookup $revisionLookup;
+	private UserFactory $userFactory;
+	private Store $semanticStore;
+
+	public function __construct(
+		PageProps $pageProps,
+		LinkRenderer $linkRenderer,
+		RepoGroup $repoGroup,
+		RevisionLookup $revisionLookup,
+		UserFactory $userFactory,
+		Store $semanticStore
+	) {
+		$this->pageProps = $pageProps;
+		$this->linkRenderer = $linkRenderer;
+		$this->revisionLookup = $revisionLookup;
+		$this->repoGroup = $repoGroup;
+		$this->userFactory = $userFactory;
+		$this->semanticStore = $semanticStore;
+	}
 
 	/**
 	 * Set head links and meta tags
 	 */
-	public static function onBeforePageDisplay( OutputPage $out, Skin $skin ) {
+	public function onBeforePageDisplay( $out, $skin ): void {
 		$out->addLink( [ 'rel' => 'manifest', 'href' => '/manifest.json' ] );
 		$out->addLink( [ 'rel' => 'icon', 'type' => 'image/png', 'sizes' => '32x32', 'href' => '/logos/favicon-32x32.png' ] );
 		$out->addLink( [ 'rel' => 'icon', 'type' => 'image/png', 'sizes' => '16x16', 'href' => '/logos/favicon-16x16.png' ] );
-		self::setSubpageTitle( $out, $skin );
-		self::setTitleTags( $out, $skin );
-		self::setDescriptionTag( $out, $skin );
-		self::setOpenGraphTags( $out, $skin );
-		self::setStructuredData( $out, $skin );
+
+		$title = $skin->getTitle();
+		if ( $title->isSubpage() ) {
+			$this->setSubpageTitle( $title, $out );
+		}
+
+		$action = $out->getActionName();
+		if ( $action === 'view' && $title->exists() && $title->isContentPage() ) {
+			$this->setHTMLTags( $title, $out );
+			$this->setOpenGraphTags( $title, $out );
+			$this->setStructuredData( $title, $out );
+		}
 	}
 
 	/**
-	 * Link subpages to their parent pages directly from the title in a breadcrumb-style
+	 * Hide default breadcrumbs because we make our own
+ 	 */
+	public function onSkinSubPageSubtitle( &$subpages, $skin, $out ) {
+		return false;
+	}
+
+	/**
+	 * Make breadcrumbs directly in the title
 	 *
 	 * Important!!! This only works because of a one-line change to includes/Output/OutputPage.php
 	 * that prevents MediaWiki from sanitizing the page title. This is the only change we've done
 	 * to MediaWiki's source code and it's well worth the little maintenance overhead.
 	 */
-	public static function setSubpageTitle( OutputPage $out, Skin $skin ) {
-		$title = $skin->getTitle();
-		if ( !$title->isSubpage() ) {
-			return;
-		}
+	private function setSubpageTitle( Title $title, OutputPage $out ): void {
+		$pageTitle = $this->getDisplayTitle( $title ) ?? $title->getSubpageText();
 
-		// Prioritize the display title
-		$services = MediaWikiServices::getInstance();
-		$pageID = $title->getArticleID();
-		$pageProps = $services->getPageProps();
-		$properties = $pageProps->getProperties( $title, 'displaytitle' );
-		if ( array_key_exists( $pageID, $properties ) ) {
-			$pageTitle = $properties[ $pageID ];
-		} else {
-			$pageTitle = $title->getSubpageText();
-		}
-
-		$linkRenderer = $services->getLinkRenderer();
 		while ( $title->isSubpage() ) {
 			$parent = $title->getBaseTitle();
-			$parentID = $parent->getArticleID();
-			$parentProps = $services->getPageProps();
-			$parentProperties = $parentProps->getProperties( $parent, 'displaytitle' );
-			if ( array_key_exists( $parentID, $parentProperties ) ) {
-				$parentText = $parentProperties[ $parentID ];
-			} else if ( $parent->isSubpage() ) {
+			$displayTitle = $this->getDisplayTitle( $parent );
+			if ( $displayTitle ) {
+				$parentText = $displayTitle;
+			} elseif ( $parent->isSubpage() ) {
 				$parentText = $parent->getSubpageText();
 			} else {
 				$parentText = $parent->getFullText();
 			}
 			if ( $parent->exists() ) {
-				$parentLink = $linkRenderer->makeLink( $parent, $parentText );
+				$parentLink = $this->linkRenderer->makeLink( $parent, $parentText );
 				$pageTitle = $parentLink . '<span style="margin: 0 .3em;">/</span>' . $pageTitle;
 			} else {
 				$pageTitle = $parentText . '/' . $pageTitle;
@@ -76,63 +103,31 @@ class AppropediaMetadata {
 	}
 
 	/**
-	 * Hide the default breadcrumbs because we make our own
- 	 */
-	public static function onSkinSubPageSubtitle( &$subpages, Skin $skin, OutputPage $out ) {
-		return false;
-	}
-
-	/**
-	 * Set or refine the title meta tags for SEO purposes
+	 * Set or refine the title and description meta tags for SEO purposes
 	 */
-	public static function setTitleTags( OutputPage $out, Skin $skin ) {
+	private function setHTMLTags( Title $title, OutputPage $out ): void {
 
-		// If the 'Page title tag' semantic property is set, just use it and be done
-		$title = $skin->getTitle();
-		if ( $title->isContentPage() ) {
-			$property = Property::newFromUserLabel( 'Page title tag' );
-			$subject = WikiPage::newFromText( $title );
-			$store = StoreFactory::getStore();
-			$data = $store->getSemanticData( $subject );
-			$values = $data->getPropertyValues( $property );
-			if ( $values ) {
-				$titleTag = array_shift( $values );
-				$out->setHTMLTitle( $titleTag );
-				$out->addMeta( 'title', $titleTag );
-				$out->addMeta( 'og:title', $titleTag );
-				return;
+		// If the 'Page title tag' semantic property is set, just use it
+		$titleTag = $this->getSemanticValue( $title, 'Page title tag' );
+		if ( $titleTag ) {
+			$out->setHTMLTitle( $titleTag );
+			$out->addMeta( 'title', $titleTag );
+		} else {
+			$pageTitle = $out->getPageTitle();
+			$pageTitle = strip_tags( $pageTitle );
+			$pageTitle = html_entity_decode( $pageTitle );
+			$out->addMeta( 'title', $pageTitle );
+	
+			// If the default <title> tag is too long, remove "Appropedia, the sustainability wiki"
+			$htmlTitle = $out->getHTMLTitle();
+			if ( mb_strlen( $htmlTitle ) > 65 ) {
+				$out->setHTMLTitle( $pageTitle );
 			}
 		}
 
-		// Set the <meta name="title"> and <meta name="og:title"> tags
-		$pageTitle = $out->getPageTitle();
-		$pageTitle = strip_tags( $pageTitle );
-		$pageTitle = html_entity_decode( $pageTitle );
-		$out->addMeta( 'title', $pageTitle );
-		$out->addMeta( 'og:title', $pageTitle );
-
-		// If the default <title> tag is too long, remove "Appropedia, the sustainability wiki"
-		$htmlTitle = $out->getHTMLTitle();
-		if ( strlen( $htmlTitle ) > 65 ) {
-			$out->setHTMLTitle( $pageTitle );
-		}
-	}
-
-	/**
-	 * Set the description meta tag for SEO purposes
-	 */
-	public static function setDescriptionTag( OutputPage $out, Skin $skin ) {
-		$title = $skin->getTitle();
-		if ( $title->isContentPage() ) {
-			$property = Property::newFromUserLabel( 'Page description' );
-			$subject = WikiPage::newFromText( $title );
-			$store = StoreFactory::getStore();
-			$data = $store->getSemanticData( $subject );
-			$values = $data->getPropertyValues( $property );
-			if ( $values ) {
-				$description = array_shift( $values );
-				$out->addMeta( 'description', $description );
-			}
+		$description = $this->getSemanticValue( $title, 'Page description' );
+		if ( $description ) {
+			$out->addMeta( 'description', $description );
 		}
 	}
 
@@ -140,11 +135,33 @@ class AppropediaMetadata {
 	 * Set Open Graph tags for SEO purposes
 	 * @see https://ogp.me/
 	 */
-	public static function setOpenGraphTags( OutputPage $out, Skin $skin ) {
+	private function setOpenGraphTags( Title $title, OutputPage $out ): void {
 		$out->addMeta( 'og:site_name', 'Appropedia, the sustainability wiki' );
-		$title = $skin->getTitle();
-		if ( $title->isContentPage() ) {
-			$out->addMeta( 'og:type', 'article' );
+		$out->addMeta( 'og:type', 'article' );
+		$out->addMeta( 'og:url', $title->getFullUrl() );
+
+		$titleTag = $this->getSemanticValue( $title, 'Page title tag' );
+		if ( $titleTag ) {
+			$out->addMeta( 'og:title', $titleTag );
+		} else {
+			$pageTitle = $out->getPageTitle();
+			$pageTitle = strip_tags( $pageTitle );
+			$pageTitle = html_entity_decode( $pageTitle );
+			$out->addMeta( 'og:title', $pageTitle );
+		}
+
+		$image = $this->getSemanticValue( $title, 'Page image' );
+		if ( $image ) {
+			$repo = $this->repoGroup->getLocalRepo();
+			$file = $repo->newFile( $image );
+			if ( $file && $file->exists() ) {
+				$out->addMeta( 'og:image', $file->getFullUrl() );
+			}
+		}
+
+		$description = $this->getSemanticValue( $title, 'Page description' );
+		if ( $description ) {
+			$out->addMeta( 'og:description', $description );
 		}
 	}
 
@@ -152,21 +169,13 @@ class AppropediaMetadata {
 	 * Set structured data for enriched search results
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/search-gallery
  	 */
-	public static function setStructuredData( OutputPage $out, Skin $skin ) {
-		$action = $out->getActionName();
-		if ( $action !== 'view' ) {
-			return;
-		}
-		$title = $skin->getTitle();
-		if ( !$title->isContentPage() ) {
-			return;
-		}
+	private function setStructuredData( Title $title, OutputPage $out ): void {
 		$elements = array_merge(
-			self::getStructuredArticle( $title ),
-			self::getStructuredBreadcrumb( $title ),
-			self::getStructuredImages( $out )
+			$this->getStructuredArticle( $title ),
+			$this->getStructuredBreadcrumb( $title ),
+			$this->getStructuredImages( $out )
 		);
-		$json = json_encode( $elements, JSON_UNESCAPED_SLASHES );
+		$json = json_encode( $elements, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
 		$out->addScript( '<script type="application/ld+json">' . $json . '</script>' );
 	}
 
@@ -174,62 +183,63 @@ class AppropediaMetadata {
 	 * Get the structured data for the current page
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/article
  	 */
-	public static function getStructuredArticle( $title ) {
+	private function getStructuredArticle( Title $title ): array {
 		$article = [
 			'@context' => 'https://schema.org',
-    		'@type' => 'Article',
-    		'headline' => $title->getSubpageText()
+    		'@type' => 'Article'
 		];
 
+		// Display title
+		$article[ 'headline' ] = $title->getSubpageText();
+		$displayTitle = $this->getDisplayTitle( $title );
+		if ( $displayTitle ) {
+			$article[ 'headline' ] = html_entity_decode( strip_tags( $displayTitle ) );
+		}
+
 		// Publication date
-		$services = MediaWikiServices::getInstance();
-		$revisionLookup = $services->getRevisionLookup();
-		$firstRevision = $revisionLookup->getFirstRevision( $title );
-		$timestamp = $firstRevision->getTimestamp();
-		$timestamp = wfTimestamp( TS_ISO_8601, $timestamp );
-		$article[ 'datePublished' ] = $timestamp;
+		$firstRevision = $this->revisionLookup->getFirstRevision( $title );
+		if ( $firstRevision ) {
+			$timestamp = $firstRevision->getTimestamp();
+			$timestamp = wfTimestamp( TS_ISO_8601, $timestamp );
+			$article[ 'datePublished' ] = $timestamp;
+		}
 
 		// Modification date
-		$timestamp = $title->getTouched();
-		$timestamp = wfTimestamp( TS_ISO_8601, $timestamp );
-		$article[ 'dateModified' ] = $timestamp;
-
-		$subject = DIWikiPage::newFromTitle( $title );
-		$store = StoreFactory::getStore();
-		$data = $store->getSemanticData( $subject );
+		$touched = $title->getTouched();
+		if ( $touched ) {
+			$touched = wfTimestamp( TS_ISO_8601, $touched );
+			$article[ 'dateModified' ] = $touched;
+		}
 
 		// Image
-		$property = Property::newFromUserLabel( 'Page image' );
-		$values = $data->getPropertyValues( $property );
-		if ( $values ) {
-			$value = array_shift( $values ); // Each page should have only one main image
-			$fileTitle = $value->getTitle();
-			$group = $services->getRepoGroup();
-			$repo = $group->getLocalRepo();
-			$file = $repo->newFile( $fileTitle );
-			$article[ 'image' ] = $file->getFullUrl();
+		$image = $this->getSemanticValue( $title, 'Page image' );
+		if ( $image ) {
+			$repo = $this->repoGroup->getLocalRepo();
+			$file = $repo->newFile( $image );
+			if ( $file && $file->exists() ) {
+				$article[ 'image' ] = $file->getFullUrl();
+			}
 		}
 
 		// Authors
-		$authors = [];
-		$userFactory = $services->getUserFactory();
-		$property = Property::newFromUserLabel( 'Page authors' );
-		$values = $data->getPropertyValues( $property );
-		foreach ( $values as $value ) {
-			$name = $value->getTitle()->getText();
-			$user = $userFactory->newFromName( $name );
-			if ( $user && $user->isRegistered() ) {
-				$author = [
-					'@type' => 'Person',
-					'name' => $user->getRealName() ?: $name,
-					'url' => $user->getUserPage()->getFullURL()
-				];
-			} else {
-				$author = [ 'name' => $name ];
+		$values = $this->getSemanticValues( $title, 'Page authors' );
+		if ( $values ) {
+			$authors = [];
+			foreach ( $values as $value ) {
+				$user = $this->userFactory->newFromName( $value );
+				if ( $user && $user->isRegistered() ) {
+					$author = [
+						'@type' => 'Person',
+						'name' => $user->getRealName() ?: $value,
+						'url' => $user->getUserPage()->getFullURL()
+					];
+				} else {
+					$author = [ 'name' => $value ];
+				}
+				$authors[] = $author;
 			}
-			$authors[] = $author;
+			$article[ 'author' ] = $authors;
 		}
-		$article[ 'author' ] = $authors;
 
 		return [ $article ];
 	}
@@ -238,7 +248,7 @@ class AppropediaMetadata {
 	 * Get the structured data for breadcrumb navigation
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/breadcrumb
  	 */
-	public static function getStructuredBreadcrumb( $title ) {
+	private function getStructuredBreadcrumb( Title $title ): array {
 		if ( !$title->isSubpage() ) {
 			return [];
 		}
@@ -255,14 +265,20 @@ class AppropediaMetadata {
 		$items = [];
 		$titles = array_reverse( $titles );
 		foreach ( $titles as $key => $title ) {
-			$item = [
-				'@type' => 'ListItem',
-				'position' => $key + 1,
-				'name' => $title->getSubpageText()
-			];
+			$item = [ '@type' => 'ListItem' ];
+
+			$item[ 'position' ] = $key + 1;
+
+			$item[ 'name' ] = $title->getSubpageText();
+			$displayTitle = $this->getDisplayTitle( $title );
+			if ( $displayTitle ) {
+				$item[ 'name' ] = html_entity_decode( strip_tags( $displayTitle ) );
+			}
+
 			if ( $key !== array_key_last( $titles ) ) {
 				$item[ 'item' ] = $title->getFullUrl();
 			}
+
 			$items[] = $item;
 		}
 
@@ -274,40 +290,42 @@ class AppropediaMetadata {
 		return [ $breadcrumb ];
 	}
 
+	private const LICENSE_URLS = [
+		'CC-BY-SA-4.0' => 'https://creativecommons.org/licenses/by-sa/4.0/',
+		'CC-BY-SA-3.0' => 'https://creativecommons.org/licenses/by-sa/3.0/',
+		'CC-BY-SA-2.0' => 'https://creativecommons.org/licenses/by-sa/2.0/',
+		'CC-BY-NC-SA-4.0' => 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+		'CC-BY-NC-SA-3.0' => 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+		'CC-BY-NC-SA-2.0' => 'https://creativecommons.org/licenses/by-nc-sa/2.0/',
+		'CC-BY-4.0' => 'https://creativecommons.org/licenses/by/4.0/',
+		'CC-BY-3.0' => 'https://creativecommons.org/licenses/by/3.0/',
+		'CC-BY-2.5' => 'https://creativecommons.org/licenses/by/2.5/',
+		'CC-BY-2.0' => 'https://creativecommons.org/licenses/by/2.0/',
+		'CC0-1.0' => 'https://creativecommons.org/publicdomain/zero/1.0/',
+		'CERN-OHL-S' => 'https://ohwr.org/cern_ohl_s_v2.pdf',
+		'MIT' => 'https://mit-license.org/',
+		'GPL' => 'https://www.gnu.org/licenses/gpl-2.0.html',
+		'LGPL' => 'https://www.gnu.org/licenses/lgpl-3.0.html',
+		'GFDL' => 'https://www.gnu.org/licenses/fdl-1.3.html',
+		'Public domain' => 'https://en.wikipedia.org/wiki/Public_domain',
+		'Fair use' => 'https://en.wikipedia.org/wiki/Fair_use',
+		'Copyright' => 'https://en.wikipedia.org/wiki/Copyright',
+	];
+
 	/**
 	 * Get the structured data for images
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata
  	 */
-	public static function getStructuredImages( OutputPage $out ) {
+	private function getStructuredImages( OutputPage $out ): array {
 		$images = [];
-		$licenses = [
-			'CC-BY-SA-4.0' => 'https://creativecommons.org/licenses/by-sa/4.0/',
-			'CC-BY-SA-3.0' => 'https://creativecommons.org/licenses/by-sa/3.0/',
-			'CC-BY-SA-2.0' => 'https://creativecommons.org/licenses/by-sa/2.0/',
-			'CC-BY-NC-SA-4.0' => 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-			'CC-BY-NC-SA-3.0' => 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
-			'CC-BY-NC-SA-2.0' => 'https://creativecommons.org/licenses/by-nc-sa/2.0/',
-			'CC-BY-4.0' => 'https://creativecommons.org/licenses/by/4.0/',
-			'CC-BY-3.0' => 'https://creativecommons.org/licenses/by/3.0/',
-			'CC-BY-2.5' => 'https://creativecommons.org/licenses/by/2.5/',
-			'CC-BY-2.0' => 'https://creativecommons.org/licenses/by/2.0/',
-			'CC0-1.0' => 'https://creativecommons.org/publicdomain/zero/1.0/',
-			'CERN-OHL-S' => 'https://ohwr.org/cern_ohl_s_v2.pdf',
-			'MIT' => 'https://mit-license.org/',
-			'GPL' => 'https://www.gnu.org/licenses/gpl-2.0.html',
-			'LGPL' => 'https://www.gnu.org/licenses/lgpl-3.0.html',
-			'GFDL' => 'https://www.gnu.org/licenses/fdl-1.3.html',
-			'Public domain' => 'https://en.wikipedia.org/wiki/Public_domain',
-			'Fair use' => 'https://en.wikipedia.org/wiki/Fair_use',
-			'Copyright' => 'https://en.wikipedia.org/wiki/Copyright',
-		];
-		$services = MediaWikiServices::getInstance();
-		$group = $services->getRepoGroup();
-		$repo = $group->getLocalRepo();
+		$repo = $this->repoGroup->getLocalRepo();
 		$fileOptions = $out->getFileSearchOptions();
 		$fileNames = array_keys( $fileOptions );
 		foreach ( $fileNames as $fileName ) {
 			$file = $repo->newFile( $fileName );
+			if ( !$file || !$file->exists() ) {
+				continue;
+			}
 
 			$image = [
 				'@context' => 'https://schema.org',
@@ -316,36 +334,71 @@ class AppropediaMetadata {
 				'contentUrl' => $file->getFullUrl()
 			];
 
-			$title = Title::newFromText( $fileName, NS_FILE );
-			$subject = DIWikiPage::newFromTitle( $title );
-			$store = StoreFactory::getStore();
-			$data = $store->getSemanticData( $subject );
-
-			$property = Property::newFromUserLabel( 'File license' );
-			$values = $data->getPropertyValues( $property );
-			if ( $values ) {
-				$first = array_shift( $values ); // Only support the first license
-				$license = $first->getString();
-				if ( isset( $licenses[ $license ] ) ) {
-					$image[ 'license' ] = $licenses[ $license ];
-				}
+			$fileTitle = $file->getTitle();
+			$fileLicense = $this->getSemanticValue( $fileTitle, 'File license' );
+			if ( $fileLicense && isset( self::LICENSE_URLS[ $fileLicense ] ) ) {
+				$image[ 'license' ] = self::LICENSE_URLS[ $fileLicense ];
 			}
 
-			$property = Property::newFromUserLabel( 'File author' );
-			$values = $data->getPropertyValues( $property );
-			if ( $values ) {
-				$first = array_shift( $values ); // Only support the first author
-				$author = $first->getString();
-				$image[ 'creator' ] = [ '@type' => 'Person', 'name' => $author ];
-				$image[ 'creditText' ] = 'by ' . $author;
-				$image[ 'copyrightNotice' ] = '© ' . $author;
-				if ( isset( $license ) ) {
-					$image[ 'copyrightNotice' ] .= ', licensed under ' . $license;
+			$fileAuthor = $this->getSemanticValue( $fileTitle, 'File author' );
+			if ( $fileAuthor ) {
+				$image[ 'creator' ] = [ '@type' => 'Person', 'name' => $fileAuthor ];
+				$image[ 'creditText' ] = 'by ' . $fileAuthor;
+				$image[ 'copyrightNotice' ] = '© ' . $fileAuthor;
+				if ( $fileLicense ) {
+					$image[ 'copyrightNotice' ] .= ', licensed under ' . $fileLicense;
 				}
 			}
 
 			$images[] = $image;
 		}
 		return $images;
+	}
+
+	/**
+	 * Helper method to get an array of values for a semantic property
+ 	 */
+	private function getSemanticValues( Title $title, string $propertyLabel ): array {
+		$values = [];
+		$subject = DIWikiPage::newFromTitle( $title );
+		$property = DIProperty::newFromUserLabel( $propertyLabel );
+		$propertyValues = $this->semanticStore->getSemanticData( $subject )->getPropertyValues( $property );
+		foreach ( $propertyValues as $propertyValue ) {
+			if ( $propertyValue instanceof Blob ) {
+				$values[] = $propertyValue->getString();
+			}
+			if ( $propertyValue instanceof DIWikiPage ) {
+				$pageTitle = $propertyValue->getTitle();
+				if ( $pageTitle ) {
+					$values[] = $pageTitle->getText();
+				}
+			}
+		}
+		return $values;
+	}
+
+	/**
+	 * Helper method to get a single value for a semantic property
+ 	 */
+	private function getSemanticValue( Title $title, string $propertyLabel ): ?string {
+		$value = null;
+		$values = $this->getSemanticValues( $title, $propertyLabel );
+		if ( $values ) {
+			$value = $values[0];
+		}
+		return $value;
+	}
+
+	/**
+	 * Helper method to get the display title of a given page
+ 	 */
+	private function getDisplayTitle( Title $title ): ?string {
+		$displayTitle = null;
+		$pageID = $title->getArticleID();
+		$properties = $this->pageProps->getProperties( $title, 'displaytitle' );
+		if ( array_key_exists( $pageID, $properties ) ) {
+			$displayTitle = $properties[ $pageID ];
+		}
+		return $displayTitle;
 	}
 }

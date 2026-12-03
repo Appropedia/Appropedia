@@ -31,9 +31,22 @@
 	"ExtensionMessagesFiles": {
 		"AppropediaMagic": "Appropedia.magic.php"
 	},
+	"HookHandlers": {
+		"metadata": {
+			"class": "AppropediaMetadata",
+			"services": [
+				"PageProps",
+				"LinkRenderer",
+				"RepoGroup",
+				"RevisionLookup",
+				"UserFactory",
+				"SMW.Store"
+			]
+		}
+	},
 	"Hooks": {
-		"BeforePageDisplay": "AppropediaMetadata::onBeforePageDisplay",
-		"SkinSubPageSubtitle": "AppropediaMetadata::onSkinSubPageSubtitle",
+		"BeforePageDisplay": "metadata",
+		"SkinSubPageSubtitle": "metadata",
 		"LinkerMakeExternalLink": "AppropediaMisc::onLinkerMakeExternalLink",
 		"ParserFirstCallInit": "AppropediaMisc::onParserFirstCallInit",
 		"SkinTemplateNavigation::Universal": "AppropediaNavigation::onSkinTemplateNavigationUniversal",
