@@ -1,6 +1,15 @@
 <?php
 
+use MediaWiki\CommentStore\CommentStoreComment;
+use MediaWiki\Content\ContentHandler;
+use MediaWiki\Content\WikitextContent;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\WikiPage;
+use MediaWiki\Revision\RevisionRecord;
+use MediaWiki\Storage\EditResult;
+use MediaWiki\Title\Title;
+use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
 
 /**
  * This class fixes the wikitext of some pages
@@ -12,17 +21,18 @@ class AppropediaWikitext {
 	 * This array will hold the fixes actually performed
 	 * in order to generate an informative edit summary
 	 */
-	public static $fixes = [];
+	public $fixes = [];
 
 	/**
 	 * This hook fires after each page save
 	 * and triggers the fixes that will be performed by a bot account
 	 */
-	public static function onPageSaveComplete( WikiPage $wikiPage, MediaWiki\User\UserIdentity $user, string $summary, int $flags, MediaWiki\Revision\RevisionRecord $revisionRecord, MediaWiki\Storage\EditResult $editResult ) {
+	public function onPageSaveComplete( WikiPage $wikiPage, UserIdentity $user, string $summary, int $flags, RevisionRecord $revisionRecord, EditResult $editResult ): void {
+		$this->fixes = [];
 
 		// Prevent infinite loops
-		global $wgAppropediaBotAccount;
-		if ( $user->getName() === $wgAppropediaBotAccount ) {
+		$appropediaBot = MediaWikiServices::getInstance()->getMainConfig()->get( 'AppropediaBotAccount' );
+		if ( $user->getName() === $appropediaBot ) {
 			return;
 		}
 
@@ -38,8 +48,8 @@ class AppropediaWikitext {
 		}
 
 		// Only for wikitext
-		$contentModel = $title->getContentModel();
-		if ( $contentModel !== CONTENT_MODEL_WIKITEXT ) {
+		$content = $wikiPage->getContent();
+		if ( !( $content instanceof WikitextContent ) ) {
 			return;
 		}
 
@@ -49,59 +59,59 @@ class AppropediaWikitext {
 		}
 
 		// Don't fix new redirects either
-		$content = $wikiPage->getContent();
 		$wikitext = $content->getText();
 		if ( preg_match( '/^#(.+ ?\[\[.+\]\])/', $wikitext ) ) {
 			return;
 		}
 
 		// Do the fixes
-		$fixed = self::fixWikitext( $wikitext, $title );
+		$fixed = $this->fixWikitext( $wikitext, $title );
 
 		// Check if anything changed
-		if ( !self::$fixes ) {
+		if ( !$this->fixes || $fixed === null ) {
 			return;
 		}
 
 		// Save the fixed wikitext
-		self::saveWikitext( $fixed, $wikiPage );
+		$this->saveWikitext( $fixed, $wikiPage, $appropediaBot );
 	}
 
 	/**
 	 * Fix the given wikitext
 	 */
-	public static function fixWikitext( $wikitext, $title ) {
+	public function fixWikitext( string $wikitext, Title $title ): string {
 		$namespace = $title->getNamespace();
 		switch ( $namespace ) {
 			case NS_MAIN:
-				return self::fixContentPage( $wikitext, $title );
+				$wikitext = $this->fixContentPage( $wikitext, $title );
 				break;
 			case NS_USER:
-				return self::fixUserPage( $wikitext, $title );
+				$wikitext = $this->fixUserPage( $wikitext, $title );
 				break;
 			case NS_FILE:
-				return self::fixFilePage( $wikitext, $title );
+				$wikitext = $this->fixFilePage( $wikitext, $title );
 				break;
 			case NS_CATEGORY:
-				return self::fixCategoryPage( $wikitext, $title );
+				$wikitext = $this->fixCategoryPage( $wikitext, $title );
 				break;
 		}
+		return $wikitext;
 	}
 
 	/**
 	 * Fix the wikitext of a content page
 	 */
-	public static function fixContentPage( $wikitext, $title ) {
+	public function fixContentPage( string $wikitext, Title $title ): string {
 
 		// Don't touch automatic translations
 		if ( preg_match( '/^{{Automatic translation notice/', $wikitext ) ) {
-			return;
+			return $wikitext;
 		}
 
 		// Append {{Page data}}
 		if ( !preg_match( '/{{[Pp]age[_ ]data/', $wikitext ) ) {
 			$wikitext .= "\n\n{{Page data}}";
-			self::$fixes[] = 'Add [[Template:Page data]]';
+			$this->fixes[] = 'Add [[Template:Page data]]';
 		}
 
 		return $wikitext;
@@ -110,17 +120,17 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a user page
 	 */
-	public static function fixUserPage( $wikitext, $title ) {
+	public function fixUserPage( string $wikitext, Title $title ): string {
 
 		// Skip subpages
 		if ( $title->isSubpage() ) {
-			return;
+			return $wikitext;
 		}
 
 		// Prepend {{User data}}
 		if ( !preg_match( '/{{[Uu]ser[_ ]data/', $wikitext ) ) {
 			$wikitext = "{{User data}}\n\n$wikitext";
-			self::$fixes[] = 'Add [[Template:User data]]';
+			$this->fixes[] = 'Add [[Template:User data]]';
 		}
 
 		return $wikitext;
@@ -129,12 +139,12 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a category page
 	 */
-	public static function fixCategoryPage( $wikitext, $title ) {
+	public function fixCategoryPage( string $wikitext, Title $title ): string {
 
 		// Prepend {{Category data}}
 		if ( !preg_match( '/{{[Cc]ategory[_ ]data/', $wikitext ) ) {
 			$wikitext = "{{Category data}}\n\n$wikitext";
-			self::$fixes[] = 'Add [[Template:Category data]]';
+			$this->fixes[] = 'Add [[Template:Category data]]';
 		}
 
 		return $wikitext;
@@ -143,7 +153,7 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a file page
 	 */
-	public static function fixFilePage( $wikitext, $title ) {
+	public function fixFilePage( string $wikitext, Title $title ): string {
 
 		// This ugly contraption is here because Extension:UploadWizard has hard-coded
 		// the structure of the file pages it creates, so we can't modify them via config
@@ -152,15 +162,15 @@ class AppropediaWikitext {
 		if ( preg_match( "/=={{int:filedesc}}==
 {{Information
 \|description={{[a-z]+\|1= *(?<description>[^@]*?) *}}(\n\|Other fields 1={{Prompt\| *(?<prompt>[^@]*?) *}})?
-\|date=(?<date>.*)
-\|source=(?<source>.*)
-\|author=(?<author>.*)
-\|permission=(?<permission>.*)
-\|other versions=(?<otherVersions>.*)
+\|date=(?<date>[^\n]*)
+\|source=(?<source>[^\n]*)
+\|author=(?<author>[^\n]*)
+\|permission=(?<permission>[^\n]*)
+\|other versions=(?<otherVersions>[^\n]*)
 }}
 
 =={{int:license-header}}==
-{{(?<license>.*)}}(\n{{PD\-algorithm}})?\n*(?<categories>[^@]*)/s", $wikitext, $matches ) ) {
+{{(?<license>[^\n}]*)}}(\n{{PD\-algorithm}})?\n*(?<categories>[^@]*)/s", $wikitext, $matches ) ) {
 
 			// Get data
 			$description = $matches['description'];
@@ -230,7 +240,7 @@ class AppropediaWikitext {
 			if ( $categories ) {
 				$wikitext .= "\n\n$categories";
 			}
-			self::$fixes[] = 'Fix file page';
+			$this->fixes[] = 'Fix file page';
 		}
 
 		// Fix file pages created with the visual editor
@@ -238,7 +248,7 @@ class AppropediaWikitext {
 		// here we just delink the author
 		if ( preg_match( '/\| author = \[\[([^|]+)\|[^]]+\]\]/', $wikitext ) ) {
 			$wikitext = preg_replace( '/\| author = \[\[([^|]+)\|[^]]+\]\]/', '| author = $1', $wikitext );
-			self::$fixes[] = 'Delink author';
+			$this->fixes[] = 'Delink author';
 		}
 
 		// Fix file pages created via Special:Upload
@@ -246,33 +256,25 @@ class AppropediaWikitext {
 			$description = trim( $matches[1] );
 			$license = $matches[2];
 			$wikitext = "$description\n\n{{File data\n| license = $license\n}}";
-			self::$fixes[] = 'Fix file page';
+			$this->fixes[] = 'Fix file page';
 		}
 
 		// Append {{File data}}
 		if ( !preg_match( '/{{[Ff]ile[_ ]data/', $wikitext ) ) {
 			$wikitext .= "\n\n{{File data}}";
-			self::$fixes[] = 'Add [[Template:File data]]';
+			$this->fixes[] = 'Add [[Template:File data]]';
 		}
 
 		return $wikitext;
 	}
 
-	/**
-	 * @param string $wikitext
-	 * @param WikiPage $wikiPage
-	 * @return void
-	 */
-	public static function saveWikitext( string $wikitext, WikiPage $wikiPage ) {
-		$services = MediaWikiServices::getInstance();
-		$config = $services->getMainConfig();
-		$account = $config->get( 'AppropediaBotAccount' );
-		$user = User::newSystemUser( $account );
-		$updater = $wikiPage->newPageUpdater( $user );
+	public function saveWikitext( string $wikitext, WikiPage $wikiPage, string $appropediaBot ): void {
+		$appropediaBotUser = User::newSystemUser( $appropediaBot );
+		$updater = $wikiPage->newPageUpdater( $appropediaBotUser );
 		$title = $wikiPage->getTitle();
 		$content = ContentHandler::makeContent( $wikitext, $title );
 		$updater->setContent( 'main', $content );
-		$summary = implode( ' + ', self::$fixes );
+		$summary = implode( ' + ', $this->fixes );
 		$comment = CommentStoreComment::newUnsavedComment( $summary );
 		$updater->saveRevision( $comment, EDIT_SUPPRESS_RC | EDIT_FORCE_BOT | EDIT_MINOR | EDIT_INTERNAL );
 	}

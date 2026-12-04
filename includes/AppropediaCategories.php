@@ -1,6 +1,9 @@
 <?php
 
 use MediaWiki\Category\Category;
+use MediaWiki\Content\Content;
+use MediaWiki\Content\WikitextContent;
+use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Title\Title;
 
 /**
@@ -8,29 +11,37 @@ use MediaWiki\Title\Title;
  */
 class AppropediaCategories {
 
-	public static function onContentAlterParserOutput( Content $content, Title $title, ParserOutput &$output ) {
+	public function onContentAlterParserOutput( Content $content, Title $title, ParserOutput &$output ): void {
 
-		// Categories that are redirects and not empty
-		if ( $title->isRedirect() && $title->getNamespace() === NS_CATEGORY ) {
-			$category = Category::newFromTitle( $title );
-			$count = $category->getMemberCount();
-			if ( $count > 0 ) {
-				$output->addCategory( 'Categories_that_are_redirects_and_not_empty' );
-			}
-		}
-
-		// Ignore redirects
-		if ( $title->isRedirect() ) {
+		// Ignore non-wikitext pages
+		if ( !( $content instanceof WikitextContent ) ) {
 			return;
 		}
 
-		// The main page is always an exception
+		// Ignore the main page
 		if ( $title->isMainPage() ) {
 			return;
 		}
 
-		// Multiple <h1> titles
+		// Ignore redirects, unless it's a non-empty category
+		if ( $title->isRedirect() ) {
+			if ( $title->getNamespace() === NS_CATEGORY ) {
+				$category = Category::newFromTitle( $title );
+				$count = $category->getMemberCount();
+				if ( $count > 0 ) {
+					$output->addCategory( 'Categories_that_are_redirects_and_not_empty' );
+				}
+			}
+			return;
+		}
+
+		// Get the wikitext
 		$wikitext = $content->getText();
+
+		// Remove HTML comments to prevent false positives
+		$wikitext = preg_replace( '/<!--.*?-->/s', '', $wikitext );
+
+		// Multiple <h1> titles
 		if ( preg_match( '/^=[^=]+=$/m', $wikitext ) ) {
 			$output->addCategory( 'Pages_with_more_than_one_title' );
 		}
@@ -49,7 +60,7 @@ class AppropediaCategories {
 
 		// Most rules don't apply to automatic translations
 		$categories = $output->getCategoryNames();
-		if ( in_array( 'Automatic_translations', $categories ) ) {
+		if ( in_array( 'Automatic_translations', $categories, true ) ) {
 			return;
 		}
 
@@ -143,7 +154,7 @@ class AppropediaCategories {
 				}
 
 				// Self-contained categories
-				if ( in_array( str_replace( ' ', '_', $titleText ), $categories ) ) {
+				if ( in_array( str_replace( ' ', '_', $titleText ), $categories, true ) ) {
 					$output->addCategory( 'Categories_that_contain_themselves' );
 				}
 

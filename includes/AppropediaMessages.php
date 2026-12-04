@@ -15,7 +15,7 @@ use MediaWiki\Context\RequestContext;
  */
 class AppropediaMessages {
 
-	public static function onMessagesPreLoad( string $title, string|bool &$message, string $code ): void {
+	public function onMessagesPreLoad( string $title, string|bool &$message, string $code ): void {
 		if ( $code === 'qqx' ) {
 			return;
 		}

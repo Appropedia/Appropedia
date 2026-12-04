@@ -17,7 +17,7 @@ class AppropediaMetadata {
 	/**
 	 * Set head links and meta tags
 	 */
-	public static function onBeforePageDisplay( OutputPage $out, Skin $skin ): void {
+	public function onBeforePageDisplay( OutputPage $out, Skin $skin ): void {
 		$out->addLink( [ 'rel' => 'manifest', 'href' => '/manifest.json' ] );
 		$out->addLink( [ 'rel' => 'icon', 'type' => 'image/png', 'sizes' => '32x32', 'href' => '/logos/favicon-32x32.png' ] );
 		$out->addLink( [ 'rel' => 'icon', 'type' => 'image/png', 'sizes' => '16x16', 'href' => '/logos/favicon-16x16.png' ] );
@@ -25,22 +25,22 @@ class AppropediaMetadata {
 		$title = $skin->getTitle();
 
 		if ( $title->isSubpage() ) {
-			self::setSubpageTitle( $title, $out );
+			$this->setSubpageTitle( $title, $out );
 		}
 
 		$action = $out->getActionName();
 		if ( $action === 'view' && $title->exists() && $title->isContentPage() ) {
-			self::setOpenGraphTags( $title, $out );
-			self::setStructuredData( $title, $out );
+			$this->setOpenGraphTags( $title, $out );
+			$this->setStructuredData( $title, $out );
 		}
 
-		self::setBasicTags( $title, $out );
+		$this->setBasicTags( $title, $out );
 	}
 
 	/**
 	 * Hide default breadcrumbs because we make our own
  	 */
-	public static function onSkinSubPageSubtitle( &$subpages, Skin $skin, OutputPage $out ) {
+	public function onSkinSubPageSubtitle( &$subpages, Skin $skin, OutputPage $out ) {
 		return false;
 	}
 
@@ -51,12 +51,12 @@ class AppropediaMetadata {
 	 * that prevents MediaWiki from sanitizing the page title. This is the only change we've done
 	 * to MediaWiki's source code and it's well worth the little maintenance overhead.
 	 */
-	private static function setSubpageTitle( Title $title, OutputPage $out ): void {
-		$pageTitle = self::getDisplayTitle( $title ) ?? $title->getSubpageText();
+	private function setSubpageTitle( Title $title, OutputPage $out ): void {
+		$pageTitle = $this->getDisplayTitle( $title ) ?? $title->getSubpageText();
 
 		while ( $title->isSubpage() ) {
 			$parent = $title->getBaseTitle();
-			$displayTitle = self::getDisplayTitle( $parent );
+			$displayTitle = $this->getDisplayTitle( $parent );
 			if ( $displayTitle ) {
 				$parentText = $displayTitle;
 			} elseif ( $parent->isSubpage() ) {
@@ -79,9 +79,9 @@ class AppropediaMetadata {
 	/**
 	 * Set or refine the title and description meta tags for SEO purposes
 	 */
-	private static function setBasicTags( Title $title, OutputPage $out ): void {
+	private function setBasicTags( Title $title, OutputPage $out ): void {
 
-		$titleTag = self::getSemanticValue( $title, 'Page title tag' );
+		$titleTag = $this->getSemanticValue( $title, 'Page title tag' );
 		if ( !$titleTag ) {
 			$titleTag = $out->getHTMLTitle();
 			$titleTag = strip_tags( $titleTag );
@@ -97,7 +97,7 @@ class AppropediaMetadata {
 		$out->setHTMLTitle( $titleTag );
 		$out->addMeta( 'title', $titleTag );
 
-		$description = self::getSemanticValue( $title, 'Page description' );
+		$description = $this->getSemanticValue( $title, 'Page description' );
 		if ( $description ) {
 			$out->addMeta( 'description', $description );
 		}
@@ -107,12 +107,12 @@ class AppropediaMetadata {
 	 * Set Open Graph tags for SEO purposes
 	 * @see https://ogp.me
 	 */
-	private static function setOpenGraphTags( Title $title, OutputPage $out ): void {
+	private function setOpenGraphTags( Title $title, OutputPage $out ): void {
 		$out->addMeta( 'og:site_name', 'Appropedia, the sustainability wiki' );
 		$out->addMeta( 'og:type', 'article' );
 		$out->addMeta( 'og:url', $title->getFullUrl() );
 
-		$titleTag = self::getSemanticValue( $title, 'Page title tag' );
+		$titleTag = $this->getSemanticValue( $title, 'Page title tag' );
 		if ( $titleTag ) {
 			$out->addMeta( 'og:title', $titleTag );
 		} else {
@@ -122,7 +122,7 @@ class AppropediaMetadata {
 			$out->addMeta( 'og:title', $pageTitle );
 		}
 
-		$image = self::getSemanticValue( $title, 'Page image' );
+		$image = $this->getSemanticValue( $title, 'Page image' );
 		if ( $image ) {
 			$repoGroup = MediaWikiServices::getInstance()->getRepoGroup();
 			$repo = $repoGroup->getLocalRepo();
@@ -132,7 +132,7 @@ class AppropediaMetadata {
 			}
 		}
 
-		$description = self::getSemanticValue( $title, 'Page description' );
+		$description = $this->getSemanticValue( $title, 'Page description' );
 		if ( $description ) {
 			$out->addMeta( 'og:description', $description );
 		}
@@ -142,11 +142,11 @@ class AppropediaMetadata {
 	 * Set structured data for enriched search results
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/search-gallery
  	 */
-	private static function setStructuredData( Title $title, OutputPage $out ): void {
+	private function setStructuredData( Title $title, OutputPage $out ): void {
 		$elements = array_merge(
-			self::getStructuredArticle( $title ),
-			self::getStructuredBreadcrumb( $title ),
-			self::getStructuredImages( $out )
+			$this->getStructuredArticle( $title ),
+			$this->getStructuredBreadcrumb( $title ),
+			$this->getStructuredImages( $out )
 		);
 		$json = json_encode( $elements, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
 		$out->addScript( '<script type="application/ld+json">' . $json . '</script>' );
@@ -156,7 +156,7 @@ class AppropediaMetadata {
 	 * Get the structured data for the current page
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/article
  	 */
-	private static function getStructuredArticle( Title $title ): array {
+	private function getStructuredArticle( Title $title ): array {
 		$article = [
 			'@context' => 'https://schema.org',
     		'@type' => 'Article'
@@ -164,7 +164,7 @@ class AppropediaMetadata {
 
 		// Display title
 		$article[ 'headline' ] = $title->getSubpageText();
-		$displayTitle = self::getDisplayTitle( $title );
+		$displayTitle = $this->getDisplayTitle( $title );
 		if ( $displayTitle ) {
 			$article[ 'headline' ] = html_entity_decode( strip_tags( $displayTitle ) );
 		}
@@ -186,7 +186,7 @@ class AppropediaMetadata {
 		}
 
 		// Image
-		$image = self::getSemanticValue( $title, 'Page image' );
+		$image = $this->getSemanticValue( $title, 'Page image' );
 		if ( $image ) {
 			$repoGroup = MediaWikiServices::getInstance()->getRepoGroup();
 			$repo = $repoGroup->getLocalRepo();
@@ -197,7 +197,7 @@ class AppropediaMetadata {
 		}
 
 		// Authors
-		$values = self::getSemanticValues( $title, 'Page authors' );
+		$values = $this->getSemanticValues( $title, 'Page authors' );
 		if ( $values ) {
 			$authors = [];
 			$userFactory = MediaWikiServices::getInstance()->getUserFactory();
@@ -224,7 +224,7 @@ class AppropediaMetadata {
 	 * Get the structured data for breadcrumb navigation
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/breadcrumb
  	 */
-	private static function getStructuredBreadcrumb( Title $title ): array {
+	private function getStructuredBreadcrumb( Title $title ): array {
 		if ( !$title->isSubpage() ) {
 			return [];
 		}
@@ -246,7 +246,7 @@ class AppropediaMetadata {
 			$item[ 'position' ] = $key + 1;
 
 			$item[ 'name' ] = $title->getSubpageText();
-			$displayTitle = self::getDisplayTitle( $title );
+			$displayTitle = $this->getDisplayTitle( $title );
 			if ( $displayTitle ) {
 				$item[ 'name' ] = html_entity_decode( strip_tags( $displayTitle ) );
 			}
@@ -292,7 +292,7 @@ class AppropediaMetadata {
 	 * Get the structured data for images
 	 * @see https://developers.google.com/search/docs/appearance/structured-data/image-license-metadata
  	 */
-	private static function getStructuredImages( OutputPage $out ): array {
+	private function getStructuredImages( OutputPage $out ): array {
 		$images = [];
 		$repoGroup = MediaWikiServices::getInstance()->getRepoGroup();
 		$repo = $repoGroup->getLocalRepo();
@@ -305,10 +305,10 @@ class AppropediaMetadata {
 			}
 
 			$fileTitle = $file->getTitle();
-			$fileLicense = self::getSemanticValue( $fileTitle, 'File license' );
-			$fileLicenseUrl = $fileLicense ? ( self::LICENSE_URLS[ $fileLicense ] ?? null ) : null;
-			$fileLicenseUrl = self::LICENSE_URLS[ $fileLicense ] ?? null;
-			$fileAuthor = self::getSemanticValue( $fileTitle, 'File author' );
+			$fileLicense = $this->getSemanticValue( $fileTitle, 'File license' );
+			$fileLicenseUrl = $fileLicense ? ( $this->LICENSE_URLS[ $fileLicense ] ?? null ) : null;
+			$fileLicenseUrl = $this->LICENSE_URLS[ $fileLicense ] ?? null;
+			$fileAuthor = $this->getSemanticValue( $fileTitle, 'File author' );
 			if ( !$fileLicenseUrl && !$fileAuthor ) {
 				continue;
 			}
@@ -341,7 +341,7 @@ class AppropediaMetadata {
 	/**
 	 * Helper method to get an array of values for a semantic property
  	 */
-	private static function getSemanticValues( Title $title, string $propertyLabel ): array {
+	private function getSemanticValues( Title $title, string $propertyLabel ): array {
 		$values = [];
 		$store = StoreFactory::getStore();
 		$subject = DIWikiPage::newFromTitle( $title );
@@ -364,9 +364,9 @@ class AppropediaMetadata {
 	/**
 	 * Helper method to get a single value for a semantic property
  	 */
-	private static function getSemanticValue( Title $title, string $propertyLabel ): ?string {
+	private function getSemanticValue( Title $title, string $propertyLabel ): ?string {
 		$value = null;
-		$values = self::getSemanticValues( $title, $propertyLabel );
+		$values = $this->getSemanticValues( $title, $propertyLabel );
 		if ( $values ) {
 			$value = $values[0];
 		}
@@ -376,7 +376,7 @@ class AppropediaMetadata {
 	/**
 	 * Helper method to get the display title of a given page
  	 */
-	private static function getDisplayTitle( Title $title ): ?string {
+	private function getDisplayTitle( Title $title ): ?string {
 		$displayTitle = null;
 		$pageID = $title->getArticleID();
 		$pageProps = MediaWikiServices::getInstance()->getPageProps();

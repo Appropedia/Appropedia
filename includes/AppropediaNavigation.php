@@ -13,7 +13,7 @@ class AppropediaNavigation {
 	/**
 	 * Add a link to the admin panel to the user menu of admins
 	 */
-	public static function onSkinTemplateNavigationUniversal( SkinTemplate $skinTemplate, array &$links ): void {
+	public function onSkinTemplateNavigation__Universal( SkinTemplate $skinTemplate, array &$links ): void {
 		$isAdmin = $skinTemplate->getAuthority()->isAllowed( 'editinterface' );
 		if ( $isAdmin && isset( $links['user-menu'] ) ) {
 			$adminTitle = Title::newFromText( 'Admin panel', NS_PROJECT );
@@ -31,14 +31,14 @@ class AppropediaNavigation {
 	/**
 	 * Remove upload tool from the toolbox because tools should only refer to the current page
 	 */
-	public static function onSidebarBeforeOutput( Skin $skin, &$sidebar ): void {
+	public function onSidebarBeforeOutput( Skin $skin, array &$sidebar ): void {
 		unset( $sidebar['TOOLBOX']['upload'] );
 	}
 
 	/**
 	 * Add links to the footer
 	 */
-	public static function onSkinAddFooterLinks( Skin $skin, string $key, array &$footerlinks ): void {
+	public function onSkinAddFooterLinks( Skin $skin, string $key, array &$footerlinks ): void {
 		if ( $key === 'places' ) {
 			$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
 

@@ -1,18 +1,21 @@
 <?php
 
+use MediaWiki\Extension\Scribunto\Engines\LuaCommon\LibraryBase;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 
 /**
  * This class queries the database for the Appropedia Lua library
  */
-class AppropediaLua extends Scribunto_LuaLibraryBase {
+class AppropediaLua extends LibraryBase {
 
-	public static function onScribuntoExternalLibraries( string $engine, array &$extraLibraries ) {
-		$extraLibraries['appropedia'] = self::class;
+	public function onScribuntoExternalLibraries( string $engine, array &$extraLibraries ): void {
+		if ( $engine === 'lua' ) {
+			$extraLibraries['appropedia'] = self::class;
+		}
 	}
 
-	public function register() {
+	public function register(): void {
 		$this->getEngine()->registerInterface( __DIR__ . '/AppropediaLua.lua', [
 			'emailDomain' => [ $this, 'emailDomain' ],
 			'pageExists' => [ $this, 'pageExists' ],
@@ -22,15 +25,10 @@ class AppropediaLua extends Scribunto_LuaLibraryBase {
 	/**
 	 * Get the domain of the email of a user
 	 * For example "bar.com" from "foo@bar.com"
-	 *
-	 * @param string $name User name
-	 * @return array Array with the email domain or an empty string if the email is not set or the user does not exist
 	 */
-	public function emailDomain( $name ) {
+	public function emailDomain( string $name ): array {
 		$domain = '';
-		$services = MediaWikiServices::getInstance();
-		$factory = $services->getUserFactory();
-		$user = $factory->newFromName( $name );
+		$user = MediaWikiServices::getInstance()->getUserFactory()->newFromName( $name );
 		if ( $user ) {
 			$email = $user->getEmail();
 			if ( $email ) {
@@ -42,11 +40,9 @@ class AppropediaLua extends Scribunto_LuaLibraryBase {
 
 	/**
 	 * Check if the given page exists
-	 *
-	 * @param string $page Page name
-	 * @return array Array with true if the page exists and false otherwise
 	 */
-	public function pageExists( $page ) {
+	public function pageExists( string $page ): array {
+		$this->incrementExpensiveFunctionCount();
 		$title = Title::newFromText( $page );
 		if ( !$title ) {
 			return [ false ];

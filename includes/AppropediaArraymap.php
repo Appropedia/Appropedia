@@ -12,7 +12,7 @@ use MediaWiki\Parser\PPFrame;
  */
 class AppropediaArraymap {
 
-	public static function onParserFirstCallInit( Parser $parser ) {
+	public function onParserFirstCallInit( Parser $parser ) {
 		$parser->setFunctionHook( 'arraymap', function ( Parser $parser, $frame, $args ) {
 			$value = isset( $args[0] ) ? trim( $frame->expand( $args[0] ) ) : '';
 			$delimiter = isset( $args[1] ) ? trim( $frame->expand( $args[1] ) ) : ',';

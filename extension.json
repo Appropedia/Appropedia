@@ -31,21 +31,47 @@
 		"AppropediaSearch": "includes/AppropediaSearch.php",
 		"AppropediaWikitext": "includes/AppropediaWikitext.php"
 	},
+	"HookHandlers": {
+		"arraymap": {
+			"class": "AppropediaArraymap"
+		},
+		"categories": {
+			"class": "AppropediaCategories"
+		},
+		"lua": {
+			"class": "AppropediaLua"
+		},
+		"messages": {
+			"class": "AppropediaMessages"
+		},
+		"metadata": {
+			"class": "AppropediaMetadata"
+		},
+		"navigation": {
+			"class": "AppropediaNavigation"
+		},
+		"search": {
+			"class": "AppropediaSearch"
+		},
+		"wikitext": {
+			"class": "AppropediaWikitext"
+		}
+	},
 	"Hooks": {
-		"BeforePageDisplay": "AppropediaMetadata::onBeforePageDisplay",
-		"SkinSubPageSubtitle": "AppropediaMetadata::onSkinSubPageSubtitle",
-		"ParserFirstCallInit": "AppropediaArraymap::onParserFirstCallInit",
-		"SkinTemplateNavigation::Universal": "AppropediaNavigation::onSkinTemplateNavigationUniversal",
-		"SidebarBeforeOutput": "AppropediaNavigation::onSidebarBeforeOutput",
-		"SkinAddFooterLinks": "AppropediaNavigation::onSkinAddFooterLinks",
-		"MessagesPreLoad": "AppropediaMessages::onMessagesPreLoad",
-		"SpecialSearchProfiles": "AppropediaSearch::onSpecialSearchProfiles",
-		"SpecialPageBeforeExecute": "AppropediaSearch::onSpecialPageBeforeExecute",
-		"SpecialSearchProfileForm": "AppropediaSearch::onSpecialSearchProfileForm",
-		"ShowSearchHitTitle": "AppropediaSearch::onShowSearchHitTitle",
-		"PageSaveComplete": "AppropediaWikitext::onPageSaveComplete",
-		"ScribuntoExternalLibraries": "AppropediaLua::onScribuntoExternalLibraries",
-		"ContentAlterParserOutput": "AppropediaCategories::onContentAlterParserOutput"
+		"ParserFirstCallInit": "arraymap",
+		"ContentAlterParserOutput": "categories",
+		"ScribuntoExternalLibraries": "lua",
+		"MessagesPreLoad": "messages",
+		"BeforePageDisplay": "metadata",
+		"SkinSubPageSubtitle": "metadata",
+		"SkinTemplateNavigation::Universal": "navigation",
+		"SidebarBeforeOutput": "navigation",
+		"SkinAddFooterLinks": "navigation",
+		"SpecialSearchProfiles": "search",
+		"SpecialPageBeforeExecute": "search",
+		"SpecialSearchProfileForm": "search",
+		"ShowSearchHitTitle": "search",
+		"PageSaveComplete": "wikitext"
 	},
 	"RestRoutes": [
 		{
