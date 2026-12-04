@@ -1,33 +1,17 @@
 <?php
 
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\PPFrame;
 
 /**
- * This class contains all code not covered by more specific classes
+ * This class sets the #arraymap parser function
+ *
+ * The #arraymap parser function is copied from Extension:PageForms
+ * but we put it here rather than enabling the extension
+ * because it's a big extension and this is the only part we use from it
  */
-class AppropediaMisc {
+class AppropediaArraymap {
 
-	/**
-	 * Make "external" links like [https://www.appropedia.org/Water Water] behave as internal links
-	 */
-	public static function onLinkerMakeExternalLink( &$url, &$text, &$link, &$attribs, $linktype ) {
-		global $wgServerName;
-		$result = parse_url( $url );
-		if ( $result and array_key_exists( 'host', $result ) and $result['host'] === $wgServerName ) {
-			$attribs['target'] = '_self';
-			$attribs['class'] = str_replace( 'external', '', $attribs['class'] );
-		}
-	}
-
-	/**
-	 * #arraymap parser function
-	 *
-	 * This method is copied from Extension:PageForms
-	 * but we put it here rather than enabling the extension
-	 * because it's a big extension and this is the only thing we use from it
-	 *
-	 * @param Parser $parser Parser object
-	 */
 	public static function onParserFirstCallInit( Parser $parser ) {
 		$parser->setFunctionHook( 'arraymap', function ( Parser $parser, $frame, $args ) {
 			$value = isset( $args[0] ) ? trim( $frame->expand( $args[0] ) ) : '';

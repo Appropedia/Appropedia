@@ -8,9 +8,10 @@ use MediaWiki\Title\Title;
  */
 class AppropediaNavigation {
 
+	/**
+	 * Add a link to the admin panel to the user menu of admins
+	 */
 	public static function onSkinTemplateNavigationUniversal( SkinTemplate $skinTemplate, array &$links ) {
-
-		// Add a link to the admin panel to the user menu of admins
 		$user = $skinTemplate->getUser();
 		$services = MediaWikiServices::getInstance();
 		$groupManager = $services->getUserGroupManager();

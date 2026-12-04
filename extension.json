@@ -16,39 +16,25 @@
 			"i18n"
 		]
 	},
-	"AutoloadClasses": {
-		"AppropediaCategories": "AppropediaCategories.php",
-		"AppropediaLua": "AppropediaLua.php",
-		"AppropediaMessages": "AppropediaMessages.php",
-		"AppropediaMetadata": "AppropediaMetadata.php",
-		"AppropediaMisc": "AppropediaMisc.php",
-		"AppropediaNavigation": "AppropediaNavigation.php",
-		"AppropediaOKH": "AppropediaOKH.php",
-		"AppropediaPDF": "AppropediaPDF.php",
-		"AppropediaSearch": "AppropediaSearch.php",
-		"AppropediaWikitext": "AppropediaWikitext.php"
-	},
 	"ExtensionMessagesFiles": {
 		"AppropediaMagic": "Appropedia.magic.php"
 	},
-	"HookHandlers": {
-		"metadata": {
-			"class": "AppropediaMetadata",
-			"services": [
-				"PageProps",
-				"LinkRenderer",
-				"RepoGroup",
-				"RevisionLookup",
-				"UserFactory",
-				"SMW.Store"
-			]
-		}
+	"AutoloadClasses": {
+		"AppropediaArraymap": "includes/AppropediaArraymap.php",
+		"AppropediaCategories": "includes/AppropediaCategories.php",
+		"AppropediaLua": "includes/AppropediaLua.php",
+		"AppropediaMessages": "includes/AppropediaMessages.php",
+		"AppropediaMetadata": "includes/AppropediaMetadata.php",
+		"AppropediaNavigation": "includes/AppropediaNavigation.php",
+		"AppropediaOKH": "includes/AppropediaOKH.php",
+		"AppropediaPDF": "includes/AppropediaPDF.php",
+		"AppropediaSearch": "includes/AppropediaSearch.php",
+		"AppropediaWikitext": "includes/AppropediaWikitext.php"
 	},
 	"Hooks": {
-		"BeforePageDisplay": "metadata",
-		"SkinSubPageSubtitle": "metadata",
-		"LinkerMakeExternalLink": "AppropediaMisc::onLinkerMakeExternalLink",
-		"ParserFirstCallInit": "AppropediaMisc::onParserFirstCallInit",
+		"BeforePageDisplay": "AppropediaMetadata::onBeforePageDisplay",
+		"SkinSubPageSubtitle": "AppropediaMetadata::onSkinSubPageSubtitle",
+		"ParserFirstCallInit": "AppropediaArraymap::onParserFirstCallInit",
 		"SkinTemplateNavigation::Universal": "AppropediaNavigation::onSkinTemplateNavigationUniversal",
 		"SidebarBeforeOutput": "AppropediaNavigation::onSidebarBeforeOutput",
 		"SkinAddFooterLinks": "AppropediaNavigation::onSkinAddFooterLinks",
