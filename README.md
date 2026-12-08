@@ -4,10 +4,10 @@ Extension:Appropedia contains all PHP code specific to Appropedia.
 
 Many features that were developed specifically for Appropedia have been turned into standalone extensions. However, some features are so specific that cannot be turned into extensions, so we clump them all together in this extension:
 
+* [AppropediaArraymap](AppropediaArraymap.php) - Defines the #arraymap parser function
 * [AppropediaCategories](AppropediaCategories.php) - Handles automatic categorization for [Appropedia's admin panel](https://www.appropedia.org/Appropedia:Admin_panel)
 * [AppropediaLua](AppropediaLua.php) - Appropedia's Lua library for [Appropedia's Lua module](https://www.appropedia.org/Module:Appropedia)
 * [AppropediaMessages](AppropediaMessages.php) - Handles custom interface messages, localized from [Appropedia's project at TranslateWiki](https://translatewiki.net/wiki/Translating:Appropedia)
-* [AppropediaMisc](AppropediaMisc.php) - Handles random features that don't fit elsewhere
 * [AppropediaNavigation](AppropediaNavigation.php) - Customizes Appropedia's sidebar and footer
 * [AppropediaPDF](AppropediaPDF.php) - REST API endpoint that returns a PDF containing a specified set of pages, using the [wkhtmltopdf](https://wkhtmltopdf.org/usage/wkhtmltopdf.txt) library
 * [AppropediaOKH](AppropediaOKH.php) - REST API endpoint that returns a YAML file containing the [Open Know How Manifest](https://github.com/iop-alliance/OpenKnowHow/blob/master/src/schema/okh.schema.json) for a given project
