@@ -11,7 +11,7 @@ use MediaWiki\Title\Title;
  */
 class AppropediaCategories {
 
-	public function onContentAlterParserOutput( Content $content, Title $title, ParserOutput &$output ): void {
+	public static function onContentAlterParserOutput( Content $content, Title $title, ParserOutput &$output ): void {
 
 		// Ignore non-wikitext pages
 		if ( !( $content instanceof WikitextContent ) ) {

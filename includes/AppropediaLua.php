@@ -9,7 +9,7 @@ use MediaWiki\Title\Title;
  */
 class AppropediaLua extends LibraryBase {
 
-	public function onScribuntoExternalLibraries( string $engine, array &$extraLibraries ): void {
+	public static function onScribuntoExternalLibraries( string $engine, array &$extraLibraries ): void {
 		if ( $engine === 'lua' ) {
 			$extraLibraries['appropedia'] = self::class;
 		}

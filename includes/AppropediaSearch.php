@@ -12,7 +12,7 @@ class AppropediaSearch {
 	 * Show the display title rather than the title
 	 * @see https://phabricator.wikimedia.org/T65975
 	 */
-	public function onShowSearchHitTitle( &$title, &$titleSnippet, $result, $terms, $specialSearch, array &$query, array &$attributes ) {
+	public static function onShowSearchHitTitle( &$title, &$titleSnippet, $result, $terms, $specialSearch, array &$query, array &$attributes ) {
 		$pageID = $title->getArticleID();
 		$properties = MediaWikiServices::getInstance()->getPageProps()->getProperties( $title, 'displaytitle' );
 		if ( isset( $properties[ $pageID ] ) ) {
@@ -23,7 +23,7 @@ class AppropediaSearch {
 	/**
 	 * Set the default search profile
 	 */
-	public function onSpecialPageBeforeExecute( $special ) {
+	public static function onSpecialPageBeforeExecute( $special ) {
 		if ( $special->getName() === 'Search' ) {
 			$request = $special->getRequest();
 			$profile = $request->getText( 'profile' );
@@ -36,7 +36,7 @@ class AppropediaSearch {
 	/**
 	 * Customize the search profiles
 	 */
-	public function onSpecialSearchProfiles( &$profiles ) {
+	public static function onSpecialSearchProfiles( &$profiles ) {
 		$profiles = [
 			'pages' => [
 				'message' => 'appropedia-searchprofile-pages',
@@ -93,7 +93,7 @@ class AppropediaSearch {
 	 * Customize the search profile form
 	 * @see https://appropedia.org
 	 */
-	public function onSpecialSearchProfileForm( SpecialSearch $special, &$form, &$profile, $term, array $opts ): void {
+	public static function onSpecialSearchProfileForm( SpecialSearch $special, &$form, &$profile, $term, array $opts ): void {
 		$form = '<div class="mw-search-profile-form">';
 		$request = $special->getRequest();
 		$search = $request->getText( 'search' );
@@ -116,7 +116,7 @@ class AppropediaSearch {
 				$special->msg( 'appropedia-search-page-type-books' )->text() => 'incategory:Books',
 				$special->msg( 'appropedia-search-page-type-literature-reviews' )->text() => 'incategory:Literature_reviews',
 			];
-			$form .= $this->buildSelect( 'search-filter-page-type', '62px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-page-type', '62px', $anyLabel, $options, $terms );
 
 			// Sustainable Development Goal
 			$anyLabel = $special->msg( 'appropedia-search-page-sdg-any' )->text();
@@ -139,7 +139,7 @@ class AppropediaSearch {
 				$special->msg( 'appropedia-search-page-sdg-16' )->text() => 'incategory:SDG16_Peace_justice_and_strong_institutions',
 				$special->msg( 'appropedia-search-page-sdg-17' )->text() => 'incategory:SDG17_Partnerships_for_the_goals',
 			];
-			$form .= $this->buildSelect( 'search-filter-page-sdg', '67px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-page-sdg', '67px', $anyLabel, $options, $terms );
 
 			// Language
 			$services = MediaWikiServices::getInstance();
@@ -163,7 +163,7 @@ class AppropediaSearch {
 			}
 			ksort( $options );
 			$anyLabel = $special->msg( 'appropedia-search-page-language-any' )->text();
-			$form .= $this->buildSelect( 'search-filter-page-language', '99px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-page-language', '99px', $anyLabel, $options, $terms );
 
 			// Year
 			$anyLabel = $special->msg( 'appropedia-search-page-year-any' )->text();
@@ -173,7 +173,7 @@ class AppropediaSearch {
 			for ( $year = $currentYear; $year >= $firstYear; $year-- ) {
 				$options[ $year ] = 'creationdate:' . $year;
 			}
-			$form .= $this->buildSelect( 'search-filter-page-year', '63px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-page-year', '63px', $anyLabel, $options, $terms );
 		}
 
 		// File pages
@@ -189,7 +189,7 @@ class AppropediaSearch {
 				$special->msg( 'appropedia-search-file-type-videos' )->text() => 'filetype:video',
 				$special->msg( 'appropedia-search-file-type-audios' )->text() => 'filetype:audio',
 			];
-			$form .= $this->buildSelect( 'search-filter-file-type', '62px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-file-type', '62px', $anyLabel, $options, $terms );
 
 			// File MIME
 			$anyLabel = $special->msg( 'appropedia-search-file-format-any' )->text();
@@ -200,7 +200,7 @@ class AppropediaSearch {
 				'SVG' => 'filemime:image/svg+xml',
 				'PDF' => 'filemime:application/pdf',
 			];
-			$form .= $this->buildSelect( 'search-filter-file-mime', '76px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-file-mime', '76px', $anyLabel, $options, $terms );
 
 			// File license
 			$anyLabel = $special->msg( 'appropedia-search-file-license-any' )->text();
@@ -214,7 +214,7 @@ class AppropediaSearch {
 				'LGPL' => 'incategory:LGPL_files',
 				'Public domain' => 'incategory:Public_domain_files',
 			];
-			$form .= $this->buildSelect( 'search-filter-file-license', '83px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-file-license', '83px', $anyLabel, $options, $terms );
 		}
 
 		if ( $profile === 'users' ) {
@@ -270,13 +270,13 @@ class AppropediaSearch {
 				'United States' => 'incategory:United_States',
 				'Wales' => 'incategory:Wales'
 			];
-			$form .= $this->buildSelect( 'search-filter-user-location', '88px', $anyLabel, $options, $terms );
+			$form .= self::buildSelect( 'search-filter-user-location', '88px', $anyLabel, $options, $terms );
 		}
 
 		$form .= '</div>';
 	}
 
-	private function buildSelect( string $id, string $width, string $anyLabel, array $options, array $terms ): string {
+	private static function buildSelect( string $id, string $width, string $anyLabel, array $options, array $terms ): string {
 		$html = '<select id="' . htmlspecialchars( $id ) . '" style="width: ' . htmlspecialchars( $width ) . ';">';
 		$html .= '<option value="">' . htmlspecialchars( $anyLabel ) . '</option>';
 		foreach ( $options as $text => $value ) {

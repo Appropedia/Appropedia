@@ -27,8 +27,7 @@ class AppropediaWikitext {
 	 * This hook fires after each page save
 	 * and triggers the fixes that will be performed by a bot account
 	 */
-	public function onPageSaveComplete( WikiPage $wikiPage, UserIdentity $user, string $summary, int $flags, RevisionRecord $revisionRecord, EditResult $editResult ): void {
-		$this->fixes = [];
+	public static function onPageSaveComplete( WikiPage $wikiPage, UserIdentity $user, string $summary, int $flags, RevisionRecord $revisionRecord, EditResult $editResult ): void {
 
 		// Prevent infinite loops
 		$appropediaBot = MediaWikiServices::getInstance()->getMainConfig()->get( 'AppropediaBotAccount' );
@@ -65,34 +64,34 @@ class AppropediaWikitext {
 		}
 
 		// Do the fixes
-		$fixed = $this->fixWikitext( $wikitext, $title );
+		$fixed = self::fixWikitext( $wikitext, $title );
 
 		// Check if anything changed
-		if ( !$this->fixes || $fixed === null ) {
+		if ( !self::fixes || $fixed === null ) {
 			return;
 		}
 
 		// Save the fixed wikitext
-		$this->saveWikitext( $fixed, $wikiPage, $appropediaBot );
+		self::saveWikitext( $fixed, $wikiPage, $appropediaBot );
 	}
 
 	/**
 	 * Fix the given wikitext
 	 */
-	public function fixWikitext( string $wikitext, Title $title ): string {
+	public static function fixWikitext( string $wikitext, Title $title ): string {
 		$namespace = $title->getNamespace();
 		switch ( $namespace ) {
 			case NS_MAIN:
-				$wikitext = $this->fixContentPage( $wikitext, $title );
+				$wikitext = self::fixContentPage( $wikitext, $title );
 				break;
 			case NS_USER:
-				$wikitext = $this->fixUserPage( $wikitext, $title );
+				$wikitext = self::fixUserPage( $wikitext, $title );
 				break;
 			case NS_FILE:
-				$wikitext = $this->fixFilePage( $wikitext, $title );
+				$wikitext = self::fixFilePage( $wikitext, $title );
 				break;
 			case NS_CATEGORY:
-				$wikitext = $this->fixCategoryPage( $wikitext, $title );
+				$wikitext = self::fixCategoryPage( $wikitext, $title );
 				break;
 		}
 		return $wikitext;
@@ -101,7 +100,7 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a content page
 	 */
-	public function fixContentPage( string $wikitext, Title $title ): string {
+	public static function fixContentPage( string $wikitext, Title $title ): string {
 
 		// Don't touch automatic translations
 		if ( preg_match( '/^{{Automatic translation notice/', $wikitext ) ) {
@@ -111,7 +110,7 @@ class AppropediaWikitext {
 		// Append {{Page data}}
 		if ( !preg_match( '/{{[Pp]age[_ ]data/', $wikitext ) ) {
 			$wikitext .= "\n\n{{Page data}}";
-			$this->fixes[] = 'Add [[Template:Page data]]';
+			self::fixes[] = 'Add [[Template:Page data]]';
 		}
 
 		return $wikitext;
@@ -120,7 +119,7 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a user page
 	 */
-	public function fixUserPage( string $wikitext, Title $title ): string {
+	public static function fixUserPage( string $wikitext, Title $title ): string {
 
 		// Skip subpages
 		if ( $title->isSubpage() ) {
@@ -130,7 +129,7 @@ class AppropediaWikitext {
 		// Prepend {{User data}}
 		if ( !preg_match( '/{{[Uu]ser[_ ]data/', $wikitext ) ) {
 			$wikitext = "{{User data}}\n\n$wikitext";
-			$this->fixes[] = 'Add [[Template:User data]]';
+			self::fixes[] = 'Add [[Template:User data]]';
 		}
 
 		return $wikitext;
@@ -139,12 +138,12 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a category page
 	 */
-	public function fixCategoryPage( string $wikitext, Title $title ): string {
+	public static function fixCategoryPage( string $wikitext, Title $title ): string {
 
 		// Prepend {{Category data}}
 		if ( !preg_match( '/{{[Cc]ategory[_ ]data/', $wikitext ) ) {
 			$wikitext = "{{Category data}}\n\n$wikitext";
-			$this->fixes[] = 'Add [[Template:Category data]]';
+			self::fixes[] = 'Add [[Template:Category data]]';
 		}
 
 		return $wikitext;
@@ -153,7 +152,7 @@ class AppropediaWikitext {
 	/**
 	 * Fix the wikitext of a file page
 	 */
-	public function fixFilePage( string $wikitext, Title $title ): string {
+	public static function fixFilePage( string $wikitext, Title $title ): string {
 
 		// This ugly contraption is here because Extension:UploadWizard has hard-coded
 		// the structure of the file pages it creates, so we can't modify them via config
@@ -240,7 +239,7 @@ class AppropediaWikitext {
 			if ( $categories ) {
 				$wikitext .= "\n\n$categories";
 			}
-			$this->fixes[] = 'Fix file page';
+			self::fixes[] = 'Fix file page';
 		}
 
 		// Fix file pages created with the visual editor
@@ -248,7 +247,7 @@ class AppropediaWikitext {
 		// here we just delink the author
 		if ( preg_match( '/\| author = \[\[([^|]+)\|[^]]+\]\]/', $wikitext ) ) {
 			$wikitext = preg_replace( '/\| author = \[\[([^|]+)\|[^]]+\]\]/', '| author = $1', $wikitext );
-			$this->fixes[] = 'Delink author';
+			self::fixes[] = 'Delink author';
 		}
 
 		// Fix file pages created via Special:Upload
@@ -256,25 +255,25 @@ class AppropediaWikitext {
 			$description = trim( $matches[1] );
 			$license = $matches[2];
 			$wikitext = "$description\n\n{{File data\n| license = $license\n}}";
-			$this->fixes[] = 'Fix file page';
+			self::fixes[] = 'Fix file page';
 		}
 
 		// Append {{File data}}
 		if ( !preg_match( '/{{[Ff]ile[_ ]data/', $wikitext ) ) {
 			$wikitext .= "\n\n{{File data}}";
-			$this->fixes[] = 'Add [[Template:File data]]';
+			self::fixes[] = 'Add [[Template:File data]]';
 		}
 
 		return $wikitext;
 	}
 
-	public function saveWikitext( string $wikitext, WikiPage $wikiPage, string $appropediaBot ): void {
+	public static function saveWikitext( string $wikitext, WikiPage $wikiPage, string $appropediaBot ): void {
 		$appropediaBotUser = User::newSystemUser( $appropediaBot );
 		$updater = $wikiPage->newPageUpdater( $appropediaBotUser );
 		$title = $wikiPage->getTitle();
 		$content = ContentHandler::makeContent( $wikitext, $title );
 		$updater->setContent( 'main', $content );
-		$summary = implode( ' + ', $this->fixes );
+		$summary = implode( ' + ', self::fixes );
 		$comment = CommentStoreComment::newUnsavedComment( $summary );
 		$updater->saveRevision( $comment, EDIT_SUPPRESS_RC | EDIT_FORCE_BOT | EDIT_MINOR | EDIT_INTERNAL );
 	}
