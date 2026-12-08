@@ -1,7 +1,9 @@
 <?php
 
 use MediaWiki\MediaWikiServices;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Specials\SpecialSearch;
+use MediaWiki\Title\Title;
 
 /**
  * This class contains all PHP code related to search customization
@@ -12,18 +14,18 @@ class AppropediaSearch {
 	 * Show the display title rather than the title
 	 * @see https://phabricator.wikimedia.org/T65975
 	 */
-	public static function onShowSearchHitTitle( &$title, &$titleSnippet, $result, $terms, $specialSearch, array &$query, array &$attributes ) {
+	public static function onShowSearchHitTitle( Title &$title, &$titleSnippet ): void {
 		$pageID = $title->getArticleID();
-		$properties = MediaWikiServices::getInstance()->getPageProps()->getProperties( $title, 'displaytitle' );
-		if ( isset( $properties[ $pageID ] ) ) {
-			$titleSnippet = $properties[ $pageID ];
+		$displayTitle = MediaWikiServices::getInstance()->getPageProps()->getProperties( $title, 'displaytitle' );
+		if ( isset( $displayTitle[ $pageID ] ) ) {
+			$titleSnippet = $displayTitle[ $pageID ];
 		}
 	}
 
 	/**
 	 * Set the default search profile
 	 */
-	public static function onSpecialPageBeforeExecute( $special ) {
+	public static function onSpecialPageBeforeExecute( SpecialPage $special ): void {
 		if ( $special->getName() === 'Search' ) {
 			$request = $special->getRequest();
 			$profile = $request->getText( 'profile' );
@@ -36,7 +38,7 @@ class AppropediaSearch {
 	/**
 	 * Customize the search profiles
 	 */
-	public static function onSpecialSearchProfiles( &$profiles ) {
+	public static function onSpecialSearchProfiles( array &$profiles ): void {
 		$profiles = [
 			'pages' => [
 				'message' => 'appropedia-searchprofile-pages',
@@ -67,8 +69,8 @@ class AppropediaSearch {
 					NS_TEMPLATE_TALK,
 					NS_HELP_TALK,
 					NS_CATEGORY_TALK,
-					NS_WIDGET_TALK,
 					NS_MODULE_TALK,
+					NS_WIDGET_TALK,
 				],
 				'namespace-messages' => [ 'talk pages' ]
 			],
@@ -81,19 +83,18 @@ class AppropediaSearch {
 					NS_TEMPLATE,
 					NS_HELP,
 					NS_CATEGORY,
-					NS_WIDGET,
 					NS_MODULE,
+					NS_WIDGET,
 				],
-				'namespace-messages' => [ 'categories, templates, widgets, Lua modules, help pages, preloads, Appropedia and MediaWiki namespaces' ]
+				'namespace-messages' => [ 'categories, templates, Lua modules, widgets, help pages, preloads, Appropedia and MediaWiki namespaces' ]
 			],
 		];
 	}
 
 	/**
 	 * Customize the search profile form
-	 * @see https://appropedia.org
 	 */
-	public static function onSpecialSearchProfileForm( SpecialSearch $special, &$form, &$profile, $term, array $opts ): void {
+	public static function onSpecialSearchProfileForm( SpecialSearch $special, string &$form, string &$profile ): void {
 		$form = '<div class="mw-search-profile-form">';
 		$request = $special->getRequest();
 		$search = $request->getText( 'search' );
@@ -143,22 +144,21 @@ class AppropediaSearch {
 
 			// Language
 			$services = MediaWikiServices::getInstance();
-			$provider = $services->getConnectionProvider();
-			$dbr = $provider->getReplicaDatabase();
-			$results = $dbr->newSelectQueryBuilder()
-				->select( 'DISTINCT pp_value AS language' )
+			$dbr = $services->getConnectionProvider()->getReplicaDatabase();
+			$languages = $dbr->newSelectQueryBuilder()
+				->distinct()
+				->select( 'pp_value' )
 				->from( 'page_props' )
 				->where( [ 'pp_propname' => 'pagelanguage' ] )
 				->caller( __METHOD__ )
-				->fetchResultSet();
+				->fetchFieldValues();
 			$userLanguage = $special->getContext()->getLanguage()->getCode();
 			$languageNameUtils = $services->getLanguageNameUtils();
 			$options = [ 'English' => 'inlanguage:en' ];
-			foreach ( $results as $result ) {
-				$value = $result->language;
-				$languageName = ucfirst( $languageNameUtils->getLanguageName( $value, $userLanguage ) );
+			foreach ( $languages as $language ) {
+				$languageName = ucfirst( $languageNameUtils->getLanguageName( $language, $userLanguage ) );
 				if ( $languageName ) {
-					$options[ $languageName ] = 'inlanguage:' . $value;
+					$options[ $languageName ] = 'inlanguage:' . $language;
 				}
 			}
 			ksort( $options );
@@ -277,12 +277,13 @@ class AppropediaSearch {
 	}
 
 	private static function buildSelect( string $id, string $width, string $anyLabel, array $options, array $terms ): string {
-		$html = '<select id="' . htmlspecialchars( $id ) . '" style="width: ' . htmlspecialchars( $width ) . ';">';
-		$html .= '<option value="">' . htmlspecialchars( $anyLabel ) . '</option>';
+		$html = '<select id="' . $id . '" style="width: ' . $width . ';">';
+		$html .= '<option value="">' . $anyLabel . '</option>';
 		foreach ( $options as $text => $value ) {
 			$selected = in_array( $value, $terms, true ) ? ' selected' : '';
-			$html .= '<option' . $selected . ' value="' . htmlspecialchars( $value ) . '">' . htmlspecialchars( (string)$text ) . '</option>';
+			$html .= '<option' . $selected . ' value="' . $value . '">' . $text . '</option>';
 		}
-		return $html . '</select>';
+		$html .= '</select>';
+		return $html;
 	}
 }
