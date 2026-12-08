@@ -21,7 +21,7 @@ class AppropediaWikitext {
 	 * This array will hold the fixes actually performed
 	 * in order to generate an informative edit summary
 	 */
-	public $fixes = [];
+	private static $fixes = [];
 
 	/**
 	 * This hook fires after each page save
@@ -67,7 +67,7 @@ class AppropediaWikitext {
 		$fixed = self::fixWikitext( $wikitext, $title );
 
 		// Check if anything changed
-		if ( !self::fixes || $fixed === null ) {
+		if ( !self::$fixes || $fixed === null ) {
 			return;
 		}
 
@@ -110,7 +110,7 @@ class AppropediaWikitext {
 		// Append {{Page data}}
 		if ( !preg_match( '/{{[Pp]age[_ ]data/', $wikitext ) ) {
 			$wikitext .= "\n\n{{Page data}}";
-			self::fixes[] = 'Add [[Template:Page data]]';
+			self::$fixes[] = 'Add [[Template:Page data]]';
 		}
 
 		return $wikitext;
@@ -129,7 +129,7 @@ class AppropediaWikitext {
 		// Prepend {{User data}}
 		if ( !preg_match( '/{{[Uu]ser[_ ]data/', $wikitext ) ) {
 			$wikitext = "{{User data}}\n\n$wikitext";
-			self::fixes[] = 'Add [[Template:User data]]';
+			self::$fixes[] = 'Add [[Template:User data]]';
 		}
 
 		return $wikitext;
@@ -143,7 +143,7 @@ class AppropediaWikitext {
 		// Prepend {{Category data}}
 		if ( !preg_match( '/{{[Cc]ategory[_ ]data/', $wikitext ) ) {
 			$wikitext = "{{Category data}}\n\n$wikitext";
-			self::fixes[] = 'Add [[Template:Category data]]';
+			self::$fixes[] = 'Add [[Template:Category data]]';
 		}
 
 		return $wikitext;
@@ -239,7 +239,7 @@ class AppropediaWikitext {
 			if ( $categories ) {
 				$wikitext .= "\n\n$categories";
 			}
-			self::fixes[] = 'Fix file page';
+			self::$fixes[] = 'Fix file page';
 		}
 
 		// Fix file pages created with the visual editor
@@ -247,7 +247,7 @@ class AppropediaWikitext {
 		// here we just delink the author
 		if ( preg_match( '/\| author = \[\[([^|]+)\|[^]]+\]\]/', $wikitext ) ) {
 			$wikitext = preg_replace( '/\| author = \[\[([^|]+)\|[^]]+\]\]/', '| author = $1', $wikitext );
-			self::fixes[] = 'Delink author';
+			self::$fixes[] = 'Delink author';
 		}
 
 		// Fix file pages created via Special:Upload
@@ -255,13 +255,13 @@ class AppropediaWikitext {
 			$description = trim( $matches[1] );
 			$license = $matches[2];
 			$wikitext = "$description\n\n{{File data\n| license = $license\n}}";
-			self::fixes[] = 'Fix file page';
+			self::$fixes[] = 'Fix file page';
 		}
 
 		// Append {{File data}}
 		if ( !preg_match( '/{{[Ff]ile[_ ]data/', $wikitext ) ) {
 			$wikitext .= "\n\n{{File data}}";
-			self::fixes[] = 'Add [[Template:File data]]';
+			self::$fixes[] = 'Add [[Template:File data]]';
 		}
 
 		return $wikitext;
@@ -273,7 +273,7 @@ class AppropediaWikitext {
 		$title = $wikiPage->getTitle();
 		$content = ContentHandler::makeContent( $wikitext, $title );
 		$updater->setContent( 'main', $content );
-		$summary = implode( ' + ', self::fixes );
+		$summary = implode( ' + ', self::$fixes );
 		$comment = CommentStoreComment::newUnsavedComment( $summary );
 		$updater->saveRevision( $comment, EDIT_SUPPRESS_RC | EDIT_FORCE_BOT | EDIT_MINOR | EDIT_INTERNAL );
 	}
