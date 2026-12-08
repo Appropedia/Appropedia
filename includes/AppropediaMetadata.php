@@ -54,6 +54,7 @@ class AppropediaMetadata {
 	private static function setSubpageTitle( Title $title, OutputPage $out ): void {
 		$pageTitle = self::getDisplayTitle( $title ) ?? $title->getSubpageText();
 
+		$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
 		while ( $title->isSubpage() ) {
 			$parent = $title->getBaseTitle();
 			$displayTitle = self::getDisplayTitle( $parent );
@@ -65,7 +66,7 @@ class AppropediaMetadata {
 				$parentText = $parent->getFullText();
 			}
 			if ( $parent->exists() ) {
-				$parentLink = $out->getLinkRenderer()->makeLink( $parent, $parentText );
+				$parentLink = $linkRenderer->makeLink( $parent, $parentText );
 				$pageTitle = $parentLink . '<span style="margin: 0 .3em;">/</span>' . $pageTitle;
 			} else {
 				$pageTitle = $parentText . '/' . $pageTitle;
@@ -80,20 +81,24 @@ class AppropediaMetadata {
 	 * Set or refine the title and description meta tags for SEO purposes
 	 */
 	private static function setBasicTags( Title $title, OutputPage $out ): void {
+		$titleTag = $out->getHTMLTitle();
+		$titleTag = strip_tags( $titleTag );
+		$titleTag = html_entity_decode( $titleTag );
 
-		$titleTag = self::getSemanticValue( $title, 'Page title tag' );
-		if ( !$titleTag ) {
-			$titleTag = $out->getHTMLTitle();
+		// If the default title tag is too long, remove "Appropedia, the sustainability wiki"
+		if ( mb_strlen( $titleTag ) > 65 ) {
+			$titleTag = $out->getPageTitle();
 			$titleTag = strip_tags( $titleTag );
 			$titleTag = html_entity_decode( $titleTag );
-
-			// If the default title tag is too long, remove "Appropedia, the sustainability wiki"
-			if ( mb_strlen( $titleTag ) > 65 ) {
-				$titleTag = $out->getPageTitle();
-				$titleTag = strip_tags( $titleTag );
-				$titleTag = html_entity_decode( $titleTag );
-			}
 		}
+
+		$semanticTitle = self::getSemanticValue( $title, 'Page title tag' );
+		if ( $semanticTitle ) {
+			$titleTag = $semanticTitle;
+		} else if ( $title->isSubpage() && !self::getDisplayTitle( $title ) )  {
+			$titleTag = $title->getSubpageText();
+		}
+
 		$out->setHTMLTitle( $titleTag );
 		$out->addMeta( 'title', $titleTag );
 
