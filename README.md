@@ -6,6 +6,7 @@ Many features that were developed specifically for Appropedia have been turned i
 
 * [AppropediaArraymap](AppropediaArraymap.php) - Defines the #arraymap parser function
 * [AppropediaCategories](AppropediaCategories.php) - Handles automatic categorization for [Appropedia's admin panel](https://www.appropedia.org/Appropedia:Admin_panel)
+* [AppropediaLinks](AppropediaLinks.php) - Makes "external" links pointing to Appropedia display as internal links
 * [AppropediaLua](AppropediaLua.php) - Appropedia's Lua library for [Appropedia's Lua module](https://www.appropedia.org/Module:Appropedia)
 * [AppropediaMessages](AppropediaMessages.php) - Handles custom interface messages, localized from [Appropedia's project at TranslateWiki](https://translatewiki.net/wiki/Translating:Appropedia)
 * [AppropediaNavigation](AppropediaNavigation.php) - Customizes Appropedia's sidebar and footer

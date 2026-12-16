@@ -1,7 +1,7 @@
 {
 	"manifest_version": 2,
 	"name": "Appropedia",
-	"version": "12",
+	"version": "13",
 	"url": "https://github.com/Appropedia/Appropedia",
 	"author": "[https://github.com/Sophivorus Sophivorus]",
 	"descriptionmsg": "appropedia-desc",
@@ -22,6 +22,7 @@
 	"AutoloadClasses": {
 		"AppropediaArraymap": "includes/AppropediaArraymap.php",
 		"AppropediaCategories": "includes/AppropediaCategories.php",
+		"AppropediaLinks": "includes/AppropediaLinks.php",
 		"AppropediaLua": "includes/AppropediaLua.php",
 		"AppropediaMessages": "includes/AppropediaMessages.php",
 		"AppropediaMetadata": "includes/AppropediaMetadata.php",
@@ -34,6 +35,7 @@
 	"Hooks": {
 		"BeforePageDisplay": "AppropediaMetadata::onBeforePageDisplay",
 		"SkinSubPageSubtitle": "AppropediaMetadata::onSkinSubPageSubtitle",
+		"LinkerMakeExternalLink": "AppropediaLinks::onLinkerMakeExternalLink",
 		"ParserFirstCallInit": "AppropediaArraymap::onParserFirstCallInit",
 		"SkinTemplateNavigation::Universal": "AppropediaNavigation::onSkinTemplateNavigationUniversal",
 		"SidebarBeforeOutput": "AppropediaNavigation::onSidebarBeforeOutput",
